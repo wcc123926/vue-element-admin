@@ -4,17 +4,18 @@
     <div class="filter-container">
       <el-input
         v-model="listQuery.keyword"
-        placeholder="请输入用户名或邮箱"
-        style="width: 200px;"
+        placeholder="用户名/邮箱"
+        style="width: 180px;"
         class="filter-item"
         @keyup.enter.native="handleFilter"
       />
       <el-select
         v-model="listQuery.status"
-        placeholder="状态筛选"
+        placeholder="状态"
         clearable
-        style="width: 120px"
+        style="width: 100px"
         class="filter-item"
+        @change="handleFilter"
       >
         <el-option
           v-for="item in statusOptions"
@@ -24,6 +25,7 @@
         />
       </el-select>
       <el-button
+        v-waves
         class="filter-item"
         type="primary"
         icon="el-icon-search"
@@ -33,34 +35,54 @@
       </el-button>
       <el-button
         class="filter-item"
+        @click="handleReset"
+      >
+        重置
+      </el-button>
+      <el-button
+        v-waves
+        class="filter-item"
         style="margin-left: 10px;"
         type="primary"
         icon="el-icon-edit"
         @click="handleCreate"
       >
-        添加用户
+        新建
       </el-button>
-      
-      <div class="batch-operation" v-if="selectedIds.length > 0">
+
+      <template v-if="selectedIds.length > 0">
+        <span class="filter-item" style="margin-left: 20px; padding-left: 20px; border-left: 1px solid #dcdfe6;">
+          已选 <span style="color: #409EFF; font-weight: bold;">{{ selectedIds.length }}</span> 项
+        </span>
         <el-button
+          v-waves
           type="success"
+          size="small"
           icon="el-icon-check"
           @click="handleBatchEnable"
         >
-          批量启用 ({{ selectedIds.length }})
+          批量启用
         </el-button>
         <el-button
+          v-waves
           type="warning"
+          size="small"
           icon="el-icon-close"
           @click="handleBatchDisable"
         >
-          批量停用 ({{ selectedIds.length }})
+          批量停用
         </el-button>
-      </div>
+        <el-button
+          size="small"
+          @click="clearSelection"
+        >
+          取消选择
+        </el-button>
+      </template>
     </div>
 
     <el-table
-      :key="tableKey"
+      ref="table"
       v-loading="listLoading"
       :data="list"
       border
@@ -71,22 +93,18 @@
     >
       <el-table-column
         type="selection"
-        width="55"
+        width="50"
         align="center"
       />
       <el-table-column
         label="ID"
         prop="id"
         align="center"
-        width="80"
-      >
-        <template slot-scope="{row}">
-          <span>{{ row.id }}</span>
-        </template>
-      </el-table-column>
+        width="70"
+      />
       <el-table-column
         label="用户名"
-        min-width="120px"
+        min-width="100"
       >
         <template slot-scope="{row}">
           <span>{{ row.username }}</span>
@@ -94,46 +112,37 @@
       </el-table-column>
       <el-table-column
         label="邮箱"
-        min-width="180px"
+        min-width="150"
       >
         <template slot-scope="{row}">
           <span>{{ row.email }}</span>
         </template>
       </el-table-column>
       <el-table-column
-        label="手机号"
-        width="130px"
-        align="center"
-      >
-        <template slot-scope="{row}">
-          <span>{{ row.phone }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column
         label="角色"
-        width="100px"
+        width="90"
         align="center"
       >
         <template slot-scope="{row}">
-          <el-tag :type="getRoleTagType(row.role)">
+          <el-tag :type="getRoleTagType(row.role)" size="mini">
             {{ getRoleLabel(row.role) }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column
         label="状态"
-        width="100px"
+        width="80"
         align="center"
       >
         <template slot-scope="{row}">
-          <el-tag :type="getStatusTagType(row.status)">
+          <el-tag :type="getStatusTagType(row.status)" size="mini">
             {{ getStatusLabel(row.status) }}
           </el-tag>
         </template>
       </el-table-column>
       <el-table-column
         label="创建时间"
-        width="160px"
+        width="150"
         align="center"
       >
         <template slot-scope="{row}">
@@ -141,40 +150,33 @@
         </template>
       </el-table-column>
       <el-table-column
-        label="最后登录"
-        width="160px"
-        align="center"
-      >
-        <template slot-scope="{row}">
-          <span>{{ row.lastLoginTime }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column
         label="操作"
         align="center"
-        width="200"
+        width="160"
         class-name="small-padding fixed-width"
       >
         <template slot-scope="{row}">
           <el-button
-            type="primary"
-            size="mini"
+            type="text"
+            size="small"
             @click="handleEdit(row)"
           >
             编辑
           </el-button>
           <el-button
             v-if="row.status === 'disabled'"
-            size="mini"
-            type="success"
+            type="text"
+            size="small"
+            class="enable-btn"
             @click="handleToggleStatus(row, 'enabled')"
           >
             启用
           </el-button>
           <el-button
             v-if="row.status === 'enabled'"
-            size="mini"
-            type="warning"
+            type="text"
+            size="small"
+            class="disable-btn"
             @click="handleToggleStatus(row, 'disabled')"
           >
             停用
@@ -192,14 +194,14 @@
     />
 
     <el-dialog
-      title="确认操作"
+      title="提示"
       :visible.sync="confirmDialogVisible"
-      width="400px"
+      width="360px"
+      :close-on-click-modal="false"
     >
-      <div style="padding: 20px;">
-        <i class="el-icon-warning" style="font-size: 48px; color: #E6A23C; display: block; text-align: center; margin: 0 auto 20px;"></i>
-        <p style="text-align: center; font-size: 16px; margin-bottom: 10px;">{{ confirmMessage }}</p>
-        <p style="text-align: center; color: #909399;">共选中 {{ selectedIds.length }} 个用户</p>
+      <div style="padding: 10px 0;">
+        <i class="el-icon-warning" style="font-size: 20px; color: #E6A23C; margin-right: 10px; vertical-align: middle;"></i>
+        <span style="vertical-align: middle;">{{ confirmMessage }}</span>
       </div>
       <div slot="footer" class="dialog-footer">
         <el-button @click="confirmDialogVisible = false">取消</el-button>
@@ -208,25 +210,8 @@
           :loading="confirmLoading"
           @click="handleConfirmAction"
         >
-          确认
+          确定
         </el-button>
-      </div>
-    </el-dialog>
-
-    <el-dialog
-      title="操作结果"
-      :visible.sync="resultDialogVisible"
-      width="400px"
-    >
-      <div style="padding: 20px;">
-        <i 
-          :class="resultSuccess ? 'el-icon-success' : 'el-icon-error'" 
-          :style="{ fontSize: '48px', color: resultSuccess ? '#67C23A' : '#F56C6C', display: 'block', textAlign: 'center', margin: '0 auto 20px' }"
-        ></i>
-        <p style="text-align: center; font-size: 16px;">{{ resultMessage }}</p>
-      </div>
-      <div slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="resultDialogVisible = false">确定</el-button>
       </div>
     </el-dialog>
   </div>
@@ -234,15 +219,16 @@
 
 <script>
 import { fetchUserList, updateUserStatus } from '@/api/user-list'
+import waves from '@/directive/waves'
 import Pagination from '@/components/Pagination'
 
 export default {
   name: 'UserList',
   components: { Pagination },
+  directives: { waves },
   filters: {},
   data() {
     return {
-      tableKey: 0,
       list: null,
       total: 0,
       listLoading: true,
@@ -266,10 +252,7 @@ export default {
       confirmDialogVisible: false,
       confirmMessage: '',
       confirmLoading: false,
-      pendingAction: null,
-      resultDialogVisible: false,
-      resultSuccess: false,
-      resultMessage: ''
+      pendingAction: null
     }
   },
   created() {
@@ -289,11 +272,28 @@ export default {
     },
     handleFilter() {
       this.listQuery.page = 1
+      this.clearSelection()
+      this.getList()
+    },
+    handleReset() {
+      this.listQuery = {
+        page: 1,
+        limit: 20,
+        status: undefined,
+        keyword: undefined
+      }
+      this.clearSelection()
       this.getList()
     },
     handleSelectionChange(selection) {
       this.selectedRows = selection
       this.selectedIds = selection.map(item => item.id)
+    },
+    handleRowClick(row) {
+      this.$refs.table.toggleRowSelection(row)
+    },
+    clearSelection() {
+      this.$refs.table && this.$refs.table.clearSelection()
     },
     getRoleTagType(role) {
       const typeMap = {
@@ -319,7 +319,7 @@ export default {
     },
     handleCreate() {
       this.$message({
-        message: '添加用户功能演示',
+        message: '新建用户功能演示',
         type: 'info'
       })
     },
@@ -340,7 +340,7 @@ export default {
       this.confirmDialogVisible = true
     },
     handleBatchEnable() {
-      this.confirmMessage = '确定要批量启用选中的用户吗？'
+      this.confirmMessage = `确定要批量启用选中的 ${this.selectedIds.length} 个用户吗？`
       this.pendingAction = {
         type: 'batch',
         ids: [...this.selectedIds],
@@ -349,7 +349,7 @@ export default {
       this.confirmDialogVisible = true
     },
     handleBatchDisable() {
-      this.confirmMessage = '确定要批量停用选中的用户吗？'
+      this.confirmMessage = `确定要批量停用选中的 ${this.selectedIds.length} 个用户吗？`
       this.pendingAction = {
         type: 'batch',
         ids: [...this.selectedIds],
@@ -363,28 +363,41 @@ export default {
       this.confirmLoading = true
       const { type, targetStatus } = this.pendingAction
       const ids = type === 'batch' ? this.pendingAction.ids : [this.pendingAction.id]
+      const actionText = targetStatus === 'enabled' ? '启用' : '停用'
 
       updateUserStatus({ ids, status: targetStatus }).then(response => {
         this.confirmLoading = false
         this.confirmDialogVisible = false
 
         const { success, message } = response.data
-        this.resultSuccess = success
-        this.resultMessage = message
-        this.resultDialogVisible = true
 
         if (success) {
-          this.selectedIds = []
-          this.selectedRows = []
+          this.$notify({
+            title: '成功',
+            message: message,
+            type: 'success',
+            duration: 2000
+          })
+          this.clearSelection()
           this.getList()
+        } else {
+          this.$notify({
+            title: '警告',
+            message: message,
+            type: 'warning',
+            duration: 3000
+          })
         }
       }).catch(() => {
         this.confirmLoading = false
         this.confirmDialogVisible = false
 
-        this.resultSuccess = false
-        this.resultMessage = '操作失败，请稍后重试'
-        this.resultDialogVisible = true
+        this.$notify({
+          title: '错误',
+          message: '操作失败，请稍后重试',
+          type: 'error',
+          duration: 3000
+        })
       })
     }
   }
@@ -392,10 +405,11 @@ export default {
 </script>
 
 <style scoped>
-.batch-operation {
-  display: inline-block;
-  margin-left: 20px;
-  padding-left: 20px;
-  border-left: 1px solid #dcdfe6;
+.enable-btn {
+  color: #67C23A;
+}
+
+.disable-btn {
+  color: #E6A23C;
 }
 </style>
