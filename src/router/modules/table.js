@@ -35,6 +35,12 @@ const tableRouter = {
       component: () => import('@/views/table/complex-table'),
       name: 'ComplexTable',
       meta: { title: 'Complex Table' }
+    },
+    {
+      path: 'user-list',
+      component: () => import('@/views/table/user-list'),
+      name: 'UserList',
+      meta: { title: 'User List' }
     }
   ]
 }
