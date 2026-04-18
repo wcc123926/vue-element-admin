@@ -8,6 +8,7 @@
         style="width: 200px;"
         class="filter-item"
         @keyup.enter.native="handleFilter"
+        @clear="handleFilter"
         clearable
       />
       <el-select
@@ -16,6 +17,7 @@
         clearable
         style="width: 110px"
         class="filter-item"
+        @change="handleFilter"
       >
         <el-option
           v-for="item in statusOptions"
@@ -84,6 +86,7 @@
       ref="table"
       v-loading="listLoading"
       :data="list"
+      row-key="id"
       border
       fit
       highlight-current-row
@@ -95,7 +98,6 @@
         type="selection"
         width="55"
         align="center"
-        reserve-selection
       />
       <el-table-column
         label="ID"
@@ -191,7 +193,7 @@
       :total="total"
       :page.sync="listQuery.page"
       :limit.sync="listQuery.limit"
-      @pagination="getList"
+      @pagination="handlePagination"
     />
 
     <el-dialog
@@ -293,6 +295,13 @@ export default {
     },
     handleFilter() {
       this.listQuery.page = 1
+      this.clearSelection()
+      this.getList()
+    },
+    handlePagination(page, limit) {
+      this.listQuery.page = page
+      this.listQuery.limit = limit
+      this.clearSelection()
       this.getList()
     },
     handleReset() {
@@ -313,6 +322,8 @@ export default {
       if (this.$refs.table) {
         this.$refs.table.clearSelection()
       }
+      this.selectedIds = []
+      this.selectedRows = []
     },
     getRoleTagType(role) {
       const typeMap = {
@@ -361,6 +372,13 @@ export default {
       this.confirmDialogVisible = true
     },
     handleBatchEnable() {
+      if (this.selectedIds.length === 0) {
+        this.$message({
+          type: 'warning',
+          message: '请先选择要启用的用户'
+        })
+        return
+      }
       this.confirmTitle = '确定要批量启用选中的用户吗？'
       this.confirmDesc = `共选中 ${this.selectedIds.length} 个用户`
       this.pendingAction = {
@@ -372,6 +390,13 @@ export default {
       this.confirmDialogVisible = true
     },
     handleBatchDisable() {
+      if (this.selectedIds.length === 0) {
+        this.$message({
+          type: 'warning',
+          message: '请先选择要停用的用户'
+        })
+        return
+      }
       this.confirmTitle = '确定要批量停用选中的用户吗？'
       this.confirmDesc = `共选中 ${this.selectedIds.length} 个用户`
       this.pendingAction = {
