@@ -8,7 +8,6 @@
         style="width: 200px;"
         class="filter-item"
         @keyup.enter.native="handleFilter"
-        @clear="handleFilter"
         clearable
       />
       <el-select
@@ -17,7 +16,6 @@
         clearable
         style="width: 110px"
         class="filter-item"
-        @change="handleFilter"
       >
         <el-option
           v-for="item in statusOptions"
@@ -31,7 +29,6 @@
         class="filter-item"
         type="primary"
         icon="el-icon-search"
-        :loading="listLoading"
         @click="handleFilter"
       >
         搜索
@@ -39,7 +36,6 @@
       <el-button
         class="filter-item"
         @click="handleReset"
-        :disabled="listLoading"
       >
         重置
       </el-button>
@@ -49,7 +45,6 @@
         style="margin-left: 10px;"
         icon="el-icon-plus"
         @click="handleCreate"
-        :disabled="listLoading"
       >
         新建用户
       </el-button>
@@ -64,7 +59,6 @@
           size="small"
           icon="el-icon-circle-check"
           @click="handleBatchEnable"
-          :disabled="listLoading || confirmLoading"
         >
           批量启用
         </el-button>
@@ -74,14 +68,12 @@
           size="small"
           icon="el-icon-circle-close"
           @click="handleBatchDisable"
-          :disabled="listLoading || confirmLoading"
         >
           批量停用
         </el-button>
         <el-button
           size="small"
           @click="clearSelection"
-          :disabled="listLoading || confirmLoading"
         >
           取消选择
         </el-button>
@@ -92,7 +84,6 @@
       ref="table"
       v-loading="listLoading"
       :data="list"
-      row-key="id"
       border
       fit
       highlight-current-row
@@ -104,7 +95,6 @@
         type="selection"
         width="55"
         align="center"
-        :selectable="checkSelectable"
       />
       <el-table-column
         label="ID"
@@ -170,7 +160,6 @@
             type="text"
             size="small"
             @click="handleEdit(row)"
-            :disabled="listLoading || confirmLoading"
           >
             编辑
           </el-button>
@@ -180,7 +169,6 @@
             size="small"
             class="action-enable"
             @click="handleToggleStatus(row, 'enabled')"
-            :disabled="listLoading || confirmLoading"
           >
             启用
           </el-button>
@@ -190,7 +178,6 @@
             size="small"
             class="action-disable"
             @click="handleToggleStatus(row, 'disabled')"
-            :disabled="listLoading || confirmLoading"
           >
             停用
           </el-button>
@@ -203,7 +190,7 @@
       :total="total"
       :page.sync="listQuery.page"
       :limit.sync="listQuery.limit"
-      @pagination="handlePagination"
+      @pagination="getList"
     />
 
     <el-dialog
@@ -221,7 +208,7 @@
         </div>
       </div>
       <div slot="footer" class="dialog-footer">
-        <el-button @click="cancelConfirm" :disabled="confirmLoading">取消</el-button>
+        <el-button @click="cancelConfirm">取消</el-button>
         <el-button
           type="primary"
           :loading="confirmLoading"
@@ -288,18 +275,17 @@ export default {
   },
   methods: {
     getList() {
-      if (this.listLoading) {
-        return
-      }
       this.listLoading = true
-      return fetchUserList(this.listQuery).then(response => {
+      fetchUserList(this.listQuery).then(response => {
         this.list = response.data.items || []
         this.total = response.data.total || 0
         this.listLoading = false
+        this.clearSelection()
       }).catch(() => {
         this.list = []
         this.total = 0
         this.listLoading = false
+        this.clearSelection()
         this.$message({
           type: 'error',
           message: '加载用户列表失败，请刷新页面重试'
@@ -307,27 +293,11 @@ export default {
       })
     },
     handleFilter() {
-      if (this.listLoading) {
-        return
-      }
       this.listQuery.page = 1
       this.clearSelection()
-      return this.getList()
-    },
-    handlePagination(params) {
-      if (this.listLoading) {
-        return
-      }
-      const { page, limit } = params
-      this.listQuery.page = page
-      this.listQuery.limit = limit
-      this.clearSelection()
-      return this.getList()
+      this.getList()
     },
     handleReset() {
-      if (this.listLoading) {
-        return
-      }
       this.listQuery = {
         page: 1,
         limit: 20,
@@ -335,21 +305,18 @@ export default {
         keyword: undefined
       }
       this.clearSelection()
-      return this.getList()
+      this.getList()
     },
     handleSelectionChange(selection) {
       this.selectedRows = selection
       this.selectedIds = selection.map(item => item.id)
     },
     clearSelection() {
+      this.selectedIds = []
+      this.selectedRows = []
       if (this.$refs.table) {
         this.$refs.table.clearSelection()
       }
-      this.selectedIds = []
-      this.selectedRows = []
-    },
-    checkSelectable() {
-      return !this.listLoading && !this.confirmLoading
     },
     getRoleTagType(role) {
       const typeMap = {
@@ -386,9 +353,6 @@ export default {
       })
     },
     handleToggleStatus(row, targetStatus) {
-      if (this.listLoading || this.confirmLoading) {
-        return
-      }
       const actionText = targetStatus === 'enabled' ? '启用' : '停用'
       this.confirmTitle = `确定要${actionText}该用户吗？`
       this.confirmDesc = `用户：${row.username}`
@@ -401,16 +365,6 @@ export default {
       this.confirmDialogVisible = true
     },
     handleBatchEnable() {
-      if (this.listLoading || this.confirmLoading) {
-        return
-      }
-      if (this.selectedIds.length === 0) {
-        this.$message({
-          type: 'warning',
-          message: '请先选择要启用的用户'
-        })
-        return
-      }
       this.confirmTitle = '确定要批量启用选中的用户吗？'
       this.confirmDesc = `共选中 ${this.selectedIds.length} 个用户`
       this.pendingAction = {
@@ -422,16 +376,6 @@ export default {
       this.confirmDialogVisible = true
     },
     handleBatchDisable() {
-      if (this.listLoading || this.confirmLoading) {
-        return
-      }
-      if (this.selectedIds.length === 0) {
-        this.$message({
-          type: 'warning',
-          message: '请先选择要停用的用户'
-        })
-        return
-      }
       this.confirmTitle = '确定要批量停用选中的用户吗？'
       this.confirmDesc = `共选中 ${this.selectedIds.length} 个用户`
       this.pendingAction = {
@@ -447,7 +391,7 @@ export default {
       this.pendingAction = null
     },
     executeAction() {
-      if (!this.pendingAction || this.confirmLoading) {
+      if (!this.pendingAction) {
         this.confirmDialogVisible = false
         return
       }
@@ -522,7 +466,7 @@ export default {
   color: #67C23A;
 }
 
-.action-enable:hover:not(.is-disabled) {
+.action-enable:hover {
   color: #85ce61;
 }
 
@@ -530,7 +474,7 @@ export default {
   color: #E6A23C;
 }
 
-.action-disable:hover:not(.is-disabled) {
+.action-disable:hover {
   color: #ebb563;
 }
 
