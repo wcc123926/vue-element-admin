@@ -95,7 +95,6 @@
         type="selection"
         width="55"
         align="center"
-        reserve-selection
       />
       <el-table-column
         label="ID"
@@ -281,10 +280,12 @@ export default {
         this.list = response.data.items || []
         this.total = response.data.total || 0
         this.listLoading = false
+        this.clearSelection()
       }).catch(() => {
         this.list = []
         this.total = 0
         this.listLoading = false
+        this.clearSelection()
         this.$message({
           type: 'error',
           message: '加载用户列表失败，请刷新页面重试'
@@ -293,6 +294,7 @@ export default {
     },
     handleFilter() {
       this.listQuery.page = 1
+      this.clearSelection()
       this.getList()
     },
     handleReset() {
@@ -310,6 +312,8 @@ export default {
       this.selectedIds = selection.map(item => item.id)
     },
     clearSelection() {
+      this.selectedIds = []
+      this.selectedRows = []
       if (this.$refs.table) {
         this.$refs.table.clearSelection()
       }
